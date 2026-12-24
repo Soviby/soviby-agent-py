@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <!-- viewport-fit=cover 让页面铺到刘海屏的安全区，配合 css 里的 safe-area-inset -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AI 小助手</title>
+  <!-- ?v= 是一次性版本参数：帮已把旧 css/js 缓存住的浏览器强制换新（服务端静态文件已带
+       Cache-Control: no-cache，此后文件一改即生效，这个参数不需要再动） -->
+  <link rel="stylesheet" href="css/app.css?v=20261222-3" />
+</head>
+<body>
+  <!-- 登录 / 注册视图 -->
+  <section id="auth-view" class="auth-view" hidden>
+    <form id="auth-form" class="auth-card">
+      <h1 data-brand>AI 小助手</h1>
+      <div class="mode-switch">
+        <button type="button" id="mode-login" class="mode active">登录</button>
+        <button type="button" id="mode-register" class="mode">注册</button>
+      </div>
+      <label>邮箱
+        <input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" />
+      </label>
+      <label>密码
+        <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="至少 8 位" />
+      </label>
+      <label id="remember-row" class="remember-row">
+        <input id="remember-me" type="checkbox" />
+        <span>记住这台设备，30 天内免登录</span>
+      </label>
+      <p id="auth-error" class="auth-error" hidden></p>
+      <button id="auth-submit" class="primary" type="submit">登录</button>
+      <button id="guest-btn" class="ghost block" type="button" hidden>访客进入</button>
+      <p id="guest-tip" class="auth-tip" hidden>访客免注册试用：限 1 个会话、5 次对话。</p>
+      <p id="auth-tip" class="auth-tip">第一次用就先点「注册」，注册成功会自动登录。</p>
+    </form>
+  </section>
+
+  <!-- 主界面视图 -->
+  <div id="app-view" class="app" hidden>
+    <header class="topbar">
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="打开聊天列表">☰</button>
+      <div class="topbar-title">
+        <strong data-brand>AI 小助手</strong>
+        <span id="current-chat">新聊天</span>
+      </div>
+      <span id="role-badge" class="role-badge" hidden></span>
+      <span id="whoami" class="whoami"></span>
+      <button id="settings-btn" class="ghost" type="button" hidden>设置</button>
+      <button id="logout-btn" class="ghost" type="button">退出</button>
+    </header>
+
+    <div class="layout">
+      <aside id="sidebar" class="sidebar">
+        <button id="new-chat-btn" class="primary block" type="button">＋ 新聊天</button>
+        <ul id="chat-list" class="chat-list"></ul>
+      </aside>
+      <div id="overlay" class="overlay" hidden></div>
+
+      <main class="chat">
+        <div id="messages" class="messages">
+          <p class="empty-hint" id="empty-hint">直接说话会新建聊天。</p>
+        </div>
+        <form id="composer" class="composer">
+          <input id="text" type="text" placeholder="问点什么…" autocomplete="off" maxlength="2000" enterkeyhint="send" />
+          <button class="primary" type="submit" id="send-btn">发送</button>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- 设置弹窗（管理员）：用户管理 + 系统开关 -->
+  <div id="settings-overlay" class="settings-overlay" hidden></div>
+  <div id="settings-modal" class="settings-modal" hidden>
+    <header class="settings-head">
+      <strong>设置</strong>
+      <button id="settings-close" class="ghost" type="button" aria-label="关闭设置">✕</button>
+    </header>
+    <div class="settings-tabs">
+      <button type="button" class="tab active" data-tab="users">用户</button>
+      <button type="button" class="tab" data-tab="system">系统</button>
+      <button type="button" class="tab" data-tab="mcp">MCP</button>
+      <button type="button" class="tab" data-tab="logs">日志</button>
+      <button type="button" class="tab" data-tab="skills">技能</button>
+    </div>
+    <p id="settings-error" class="auth-error" hidden></p>
+
+    <section id="tab-users" class="tab-body">
+      <div class="users-toolbar">
+        <button id="add-user-btn" class="primary" type="button">＋ 添加用户</button>
+      </div>
+      <form id="add-user-form" class="user-form" hidden>
+        <label>邮箱 <input id="new-user-email" type="email" required placeholder="someone@example.com" /></label>
+        <label>密码 <input id="new-user-password" type="password" required minlength="8" placeholder="至少 8 位" /></label>
+        <label>名称 <input id="new-user-name" type="text" placeholder="选填，最多 40 字" maxlength="40" /></label>
+        <div class="form-actions">
+          <button class="primary" type="submit">添加</button>
+          <button class="ghost" type="button" id="add-user-cancel">取消</button>
+        </div>
+      </form>
+      <ul id="user-list" class="user-list"></ul>
+    </section>
+
+    <section id="tab-system" class="tab-body" hidden>
+      <label class="switch-row">
+        <input id="reg-toggle" type="checkbox" />
+        <span>开放注册<small>关闭后登录页不再显示「注册」，注册接口也会被拒绝</small></span>
+      </label>
+      <label class="switch-row">
+        <input id="guest-toggle" type="checkbox" />
+        <span>允许访客进入<small>访客不用注册直接试用，限 1 个会话、5 次对话</small></span>
+      </label>
+    </section>
+
+    <!-- MCP 分页：服务管理（stdio / 流式 HTTP）；实时日志单独放在「日志」分页 -->
+    <section id="tab-mcp" class="tab-body" hidden>
+      <div class="mcp-toolbar">
+        <span id="mcp-config-path" class="mcp-config-path" title="配置文件路径，可以直接手编后点「重新加载」"></span>
+        <div class="mcp-toolbar-actions">
+          <button id="mcp-add-btn" class="primary" type="button">＋ 添加服务</button>
+          <button id="mcp-reload-btn" class="ghost" type="button">重新加载</button>
+        </div>
+      </div>
+      <form id="mcp-add-form" class="user-form mcp-form" hidden>
+        <label>服务名 <input id="mcp-name" type="text" required placeholder="如 echo、filesystem（工具名会带它做前缀）" /></label>
+        <label>类型
+          <select id="mcp-type">
+            <option value="stdio">标准输入输出（stdio，本地命令）</option>
+            <option value="http">流式 HTTP（远程服务地址）</option>
+          </select>
+        </label>
+        <div id="mcp-stdio-fields">
+          <label>命令 <input id="mcp-command" type="text" placeholder="如 python、npx、uvx（要在 PATH 里）" /></label>
+          <label>参数 <textarea id="mcp-args" rows="3" placeholder="每行一个参数，如：&#10;-u&#10;server.py"></textarea></label>
+          <label>环境变量 <textarea id="mcp-env" rows="3" placeholder="每行 KEY=VALUE（只给这个子进程）"></textarea></label>
+          <label>工作目录 <input id="mcp-cwd" type="text" placeholder="选填" /></label>
+        </div>
+        <div id="mcp-http-fields" hidden>
+          <label>地址 <input id="mcp-url" type="url" placeholder="http://host:port/mcp" /></label>
+          <label>请求头 <textarea id="mcp-headers" rows="3" placeholder="每行 KEY: VALUE，如：&#10;Authorization: Bearer xxx"></textarea></label>
+        </div>
+        <label>连接超时（秒） <input id="mcp-timeout" type="number" min="1" max="600" placeholder="默认 15" /></label>
+        <label class="mcp-enabled-row"><input id="mcp-enabled" type="checkbox" checked /> <span>添加后立即连接</span></label>
+        <div class="form-actions">
+          <button class="primary" type="submit">添加</button>
+          <button class="ghost" type="button" id="mcp-add-cancel">取消</button>
+        </div>
+      </form>
+      <ul id="mcp-server-list" class="mcp-server-list"></ul>
+    </section>
+
+    <!-- 日志分页：MCP 连接与工具调用、技能启停删除等实时日志 -->
+    <section id="tab-logs" class="tab-body" hidden>
+      <div class="mcp-log-head">
+        <strong>实时日志</strong>
+        <span class="mcp-log-hint">连接、工具注册、每次调用、技能变化都会出现在这里</span>
+        <button id="mcp-log-clear" class="ghost" type="button">清屏</button>
+      </div>
+      <pre id="mcp-log" class="mcp-log" aria-live="polite"></pre>
+    </section>
+
+    <!-- 技能分页：data/skills/ 下的技能（SKILL.md 目录），清单进系统提示、模型按需读取 -->
+    <section id="tab-skills" class="tab-body" hidden>
+      <div class="mcp-toolbar">
+        <span id="skills-dir" class="mcp-config-path" title="技能目录：把技能文件夹放进来后点「重新加载」"></span>
+        <div class="mcp-toolbar-actions">
+          <button id="skills-reload-btn" class="ghost" type="button">重新加载</button>
+        </div>
+      </div>
+      <p class="skill-hint">技能 = 一个文件夹，里面放 SKILL.md（开头 frontmatter 写 name / description，正文是给模型的工作指令）与可选的 references/ 细分文档。放到服务器的技能目录后点「重新加载」；任务匹配时模型会自动读取，无需其他配置。</p>
+      <ul id="skill-list" class="mcp-server-list"></ul>
+    </section>
+  </div>
+
+  <script type="module" src="js/ui.js?v=20261222-4"></script>
+</body>
+</html>

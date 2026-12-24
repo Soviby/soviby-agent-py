@@ -1,0 +1,31 @@
+[project]
+name = "soviby-agent-py"
+version = "0.1.0"
+description = "AI小助手 Python 版"
+readme = "README.md"
+authors = [
+    { name = "apheliosfu", email = "apheliosfu@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "fastapi-users[sqlalchemy]>=15.0.5",
+    "pydantic>=2.14.3",
+    "pydantic-ai>=2.68.0",
+    "pydantic-settings>=2.16.3",
+    "pillow>=11.0",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.0.36,<2.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+soviby-agent-py = "app.main:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""

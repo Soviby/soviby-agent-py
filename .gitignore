@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env
+
+# 运行时数据统一放 data/（数据库、MCP 配置等），生产/非生产分离，永不入库
+/data/
+
+# Docker 构建用的依赖导出物（由 uv export 从 uv.lock 生成，见 Dockerfile 注释）
+requirements-docker.txt
+
+# 本地网络信息（真实内外网地址），永不入库：真实值见 docs/local-endpoints.md
+/docs/local-endpoints.md
